@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>부동산 중개수수료 계산기</title>
+<style>
+  body { margin:0; padding:12px; background:transparent; font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif; color:#2a2f33; }
+</style>
+</head>
+<body>
+
+  <div style="max-width:460px;margin:0 auto;padding:24px;border:1px solid #e3e6e8;border-radius:18px;background:#ffffff;box-shadow:0 6px 24px rgba(20,40,55,0.06);line-height:1.5;box-sizing:border-box;">
+
+    <div style="font-size:20px;font-weight:800;letter-spacing:-0.5px;margin-bottom:4px;">🏘️ 부동산 중개수수료 계산기</div>
+    <div style="font-size:13px;color:#6b7780;margin-bottom:18px;">매매·전세·월세 복비 상한을 자동 계산 (서울 기준)</div>
+
+    <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">거래 종류</label>
+    <select id="fee-mode"
+      style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1px solid #d6dade;border-radius:12px;margin-bottom:16px;background:#fff;outline:none;">
+      <option value="sale">매매 · 교환</option>
+      <option value="jeonse">전세</option>
+      <option value="wolse">월세</option>
+    </select>
+
+    <div id="fee-group-amount">
+      <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">거래 금액 (원)</label>
+      <input id="fee-amount" type="number" inputmode="numeric" placeholder="예: 300000000 (=3억)"
+        style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1px solid #d6dade;border-radius:12px;margin-bottom:18px;outline:none;">
+    </div>
+
+    <div id="fee-group-wolse" style="display:none;">
+      <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">보증금 (원)</label>
+      <input id="fee-deposit" type="number" inputmode="numeric" placeholder="예: 10000000 (=1천만)"
+        style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1px solid #d6dade;border-radius:12px;margin-bottom:14px;outline:none;">
+      <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">월세 (원)</label>
+      <input id="fee-monthly" type="number" inputmode="numeric" placeholder="예: 500000"
+        style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1px solid #d6dade;border-radius:12px;margin-bottom:18px;outline:none;">
+    </div>
+
+    <button id="fee-btn" type="button"
+      style="width:100%;padding:14px;font-size:16px;font-weight:800;color:#fff;background:#0f8a6e;border:none;border-radius:12px;cursor:pointer;letter-spacing:0.5px;">
+      계산하기
+    </button>
+
+    <div id="fee-result" style="display:none;margin-top:20px;padding:18px;background:#f3faf7;border:1px solid #cdeee2;border-radius:14px;">
+      <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px;">
+        <span style="color:#6b7780;" id="fee-base-label">거래 금액</span><span id="fee-base" style="font-weight:700;"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px;">
+        <span style="color:#6b7780;">적용 상한요율</span><span id="fee-rate" style="font-weight:700;"></span>
+      </div>
+      <div style="height:1px;background:#cdeee2;margin:12px 0;"></div>
+      <div style="display:flex;justify-content:space-between;font-size:18px;align-items:center;margin-bottom:10px;">
+        <span style="font-weight:800;">중개수수료 상한</span><span id="fee-value" style="font-weight:900;color:#0f8a6e;"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7780;">
+        <span>부가세 10% 포함 시</span><span id="fee-vat" style="font-weight:700;"></span>
+      </div>
+      <div id="fee-note" style="font-size:12px;color:#c0563a;margin-top:12px;line-height:1.6;"></div>
+    </div>
+
+  </div>
+
+<script>
+(function(){
+  function won(x){ return Math.round(x).toLocaleString('ko-KR') + ' 원'; }
+  function lt(a, b){ return Math.sign(a - b) === -1; }
+
+  var modeSel = document.getElementById('fee-mode');
+  var btn = document.getElementById('fee-btn');
+
+  function toggle(){
+    var m = modeSel.value;
+    var isWolse = (m === 'wolse');
+    document.getElementById('fee-group-amount').style.display = isWolse ? 'none' : 'block';
+    document.getElementById('fee-group-wolse').style.display = isWolse ? 'block' : 'none';
+    document.getElementById('fee-result').style.display = 'none';
+  }
+
+  function getRate(v, isSale){
+    if (isSale) {
+      if (lt(v, 50000000))   { return [0.6, 250000]; }
+      if (lt(v, 200000000))  { return [0.5, 800000]; }
+      if (lt(v, 900000000))  { return [0.4, 0]; }
+      if (lt(v, 1200000000)) { return [0.5, 0]; }
+      if (lt(v, 1500000000)) { return [0.6, 0]; }
+      return [0.7, 0];
+    } else {
+      if (lt(v, 50000000))   { return [0.5, 200000]; }
+      if (lt(v, 100000000))  { return [0.4, 300000]; }
+      if (lt(v, 600000000))  { return [0.3, 0]; }
+      if (lt(v, 1200000000)) { return [0.4, 0]; }
+      if (lt(v, 1500000000)) { return [0.5, 0]; }
+      return [0.6, 0];
+    }
+  }
+
+  function calc(){
+    var mode = modeSel.value;
+    var base = 0;
+    var isSale = (mode === 'sale');
+    var noteExtra = '';
+
+    if (mode === 'wolse') {
+      var dep = parseFloat(document.getElementById('fee-deposit').value);
+      var mon = parseFloat(document.getElementById('fee-monthly').value);
+      if (isNaN(dep) || isNaN(mon)) { alert('보증금과 월세를 입력해 주세요.'); return; }
+      base = dep + (mon * 100);
+      if (lt(base, 50000000)) { base = dep + (mon * 70); noteExtra = '환산보증금이 5천만 원 미만이라 월세×70으로 다시 계산했어요. '; }
+      document.getElementById('fee-base-label').innerText = '환산보증금';
+    } else {
+      base = parseFloat(document.getElementById('fee-amount').value);
+      if (isNaN(base)) { alert('거래 금액을 입력해 주세요.'); return; }
+      document.getElementById('fee-base-label').innerText = '거래 금액';
+    }
+
+    var rc = getRate(base, isSale);
+    var rate = rc[0];
+    var cap = rc[1];
+
+    var fee = base * (rate / 100);
+    var capped = false;
+    if (cap !== 0 && Math.sign(fee - cap) === 1) { fee = cap; capped = true; }
+
+    document.getElementById('fee-base').innerText = won(base);
+    document.getElementById('fee-rate').innerText = rate + ' %';
+    document.getElementById('fee-value').innerText = won(fee);
+    document.getElementById('fee-vat').innerText = won(fee * 1.1);
+
+    var note = noteExtra;
+    if (capped) { note += '이 구간은 한도액(' + won(cap) + ')이 있어 그 금액으로 제한됐어요. '; }
+    note += '※ 이 금액은 법정 상한(최대)이에요. 실제로는 이 안에서 협의해 깎을 수 있어요.';
+    document.getElementById('fee-note').innerText = note;
+
+    document.getElementById('fee-result').style.display = 'block';
+  }
+
+  modeSel.addEventListener('change', toggle);
+  btn.addEventListener('click', calc);
+})();
+</script>
+
+</body>
+</html>
